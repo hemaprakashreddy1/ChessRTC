@@ -1,143 +1,78 @@
-let positionColor;
-let myTurn;
-let selectedPromotionMove;
-let selectedPromotionPiece;
+// The board of the current game: selecting, moving and promoting.
+const boardElement = document.querySelector("#board");
+const boardView = createBoardView(boardElement, "piece/", handleSquareClick);
+let selectedSquare = null;
 
-function setColorTurn(color, turn) {
-    moves.length = 0;
-    selectedPromotionMove = null;
-    selectedPromotionPiece = null;
-    initializeBoard(color);
-    positionColor = color;
-    myTurn = turn;
+function targetSquares(from) {
+    if (from === null) {
+        return [];
+    }
+    return legalMoves(getPiece(from)[0])[row(from)][column(from)].map(move => move[0][1]);
 }
 
-function createSquareClass(className) {
-    let div = document.createElement("div");
-    div.classList.add(className);
-    return div;
+function renderBoard() {
+    // a selection is kept only while it can still be moved
+    if (selectedSquare !== null && !(canPlay() && isMyTurn() && isCurrentMovePiece(selectedSquare))) {
+        selectedSquare = null;
+    }
+    let toMove = whiteMove ? 'w' : 'b';
+    let kingPosition = whiteMove ? whiteKingPosition : blackKingPosition;
+    let lastMove = moveHistory.at(-1);
+    boardView.render({
+        board,
+        flip: match?.color === 'b',
+        selected: selectedSquare,
+        targets: targetSquares(selectedSquare),
+        lastMove: lastMove ? [lastMove.from, lastMove.to] : [],
+        check: isCheck(kingPosition, toMove) ? kingPosition : null,
+    });
+    if (!canPlay() || !isMyTurn()) {
+        closePromotionWindow();
+    }
 }
-const fromOverlaySquare = createSquareClass("overlay-square");
-const toOverlaySquare = createSquareClass("overlay-square");
-const highlightSquare = createSquareClass("highlight-square");
 
-let moves = [];
-function createAllSquares(color) {
-    let squares = [];
-    const blackHole = document.querySelector("#black-hole");
-    const board = document.querySelector("#board"); 
-    for (let i = 0; i < 8; i++) {
-        for (let j = 0; j < 8; j++) {
-            const square = createSquareClass("square");
-            if ((i + j) % 2 === 0) {
-                square.classList.add("white");
-            } else {
-                square.classList.add("black");
-            }
-            square.classList.add(`cell-${i}${j}`);
-            square.dataset.position = `${i}${j}`;
-            square.addEventListener("click", () => {
-                if (isCurrentMovePiece(i * 10 + j)) {
-                    square.appendChild(highlightSquare);
-                } else {
-                    blackHole.appendChild(highlightSquare);
-                }
-                if(moves.length === 0) {
-                    if (isCurrentMovePiece(i * 10 + j)) {
-                        moves.push(square);
-                    }
-                } else if (moves.length === 1) {
-                    if (myTurn === false) {
-                        blackHole.appendChild(highlightSquare);
-                        moves.length = 0;
-                    } else if (isCurrentMovePiece(i * 10 + j)) {
-                        moves[0] = square;
-                    } else {
-                        let from = Number(moves[0].dataset.position);
-                        let to = i * 10 + j;
-                        // ask which piece only when the pawn can legally promote on this square
-                        if (getPiece(from) === positionColor + 'p' && validateMove(from, to, positionColor + 'q')[0]) {
-                            selectedPromotionMove = [from, to];
-                            board.appendChild(createPawnPromotionWindow(positionColor));
-                        } else {
-                            handleLocalMove(from, to, "");
-                        }
-                        moves.length = 0;
-                    }
-                }
-            });
-            squares.push(square);
+function handleSquareClick(position) {
+    if (!canPlay() || !isMyTurn()) {
+        return;
+    }
+    if (selectedSquare !== null && targetSquares(selectedSquare).includes(position)) {
+        let from = selectedSquare;
+        selectedSquare = null;
+        // only a pawn is promoted: a queen's own moves would also match "queen" here
+        if (getPiece(from)[1] === 'p' && validateMove(from, position, match.color + 'q')[0]) {
+            openPromotionWindow(from, position);
+        } else {
+            handleLocalMove(from, position, "");
         }
+    } else if (isCurrentMovePiece(position) && position !== selectedSquare) {
+        selectedSquare = position;
+    } else {
+        selectedSquare = null;
     }
-    if (color === 'b') {
-        squares.reverse();
-    }
-    board.replaceChildren(...squares);
+    renderBoard();
 }
 
-function applyMove(moves) {
-    if (moves[1].firstChild) {
-        moves[1].removeChild(moves[1].firstChild);
-    }
-    if (moves[2].firstChild) {
-        moves[2].removeChild(moves[2].firstChild);
-    }
-    moves[0].removeChild(moves[0].firstChild);
-    moves[1].appendChild(moves[3]);
-    moves[0].appendChild(fromOverlaySquare);
-    moves[1].appendChild(toOverlaySquare);
+function closePromotionWindow() {
+    boardElement.querySelector(".transparent-window")?.remove();
 }
 
-function getSquareByPosition(position) {
-    return document.querySelector(".cell-" + (position < 10 ? "0" + position : position + ""));
-}
-
-function generatePiece(piece) {
-    const img = document.createElement("img");
-    img.src = "piece/" + piece + ".svg";
-    return img;
-}
-
-function initializePieces(positions, pieces, color) {
-    for (let i = 0; i < positions.length; i++) {
-        const square = document.querySelector(".cell-" + positions[i]);
-        square.appendChild(generatePiece(color + pieces[i]));
-    }
-}
-
-function createPawnPromotionWindow(color) {
-    let transparentWindow = document.createElement('div');
-    transparentWindow.className = 'transparent-window';
-    let flexContainer = document.createElement('div');
-    flexContainer.className = 'flex-container';
-    let pieces = ['q', 'r', 'b', 'n'];
-    for (let piece of pieces) {
-        let square = createSquareClass('square');
-        square.addEventListener('click', () => {
-            selectedPromotionPiece = color + piece;
-        });
-
-        let img = generatePiece(color + piece);
-        square.appendChild(img);
-        flexContainer.appendChild(square);
+function openPromotionWindow(from, to) {
+    closePromotionWindow();
+    let transparentWindow = document.createElement("div");
+    transparentWindow.className = "transparent-window";
+    let flexContainer = document.createElement("div");
+    flexContainer.className = "flex-container";
+    for (let type of ['q', 'r', 'b', 'n']) {
+        let piece = match.color + type;
+        let button = document.createElement("button");
+        button.type = "button";
+        button.className = "square white";
+        button.appendChild(createPieceImage(piece, "piece/"));
+        button.addEventListener("click", () => handleLocalMove(from, to, piece));
+        flexContainer.appendChild(button);
     }
     transparentWindow.appendChild(flexContainer);
-    transparentWindow.addEventListener('click', function() {
-        if (selectedPromotionPiece) {
-            handleLocalMove(selectedPromotionMove[0], selectedPromotionMove[1], selectedPromotionPiece);
-        }
-        selectedPromotionMove = null;
-        selectedPromotionPiece = null;
-        this.remove();
-    });
-    return transparentWindow;
-}
-
-function initializeBoard(color) {
-    createAllSquares(color);
-    const whitePositions = ["60", "61", "62", "63", "64", "65", "66", "67", "70", "71", "72", "73", "74", "75", "76", "77"];
-    const blackPositions = ["10", "11", "12", "13", "14", "15", "16", "17", "00", "01", "02", "03", "04", "05", "06", "07"];
-    const pieces = ["p", "p", "p", "p", "p", "p", "p", "p", "r", "n", "b", "q", "k", "b", "n", "r"];
-    initializePieces(whitePositions, pieces, "w");
-    initializePieces(blackPositions, pieces, "b");
+    // clicking anywhere, on a piece or outside, closes the window
+    transparentWindow.addEventListener("click", () => transparentWindow.remove());
+    boardElement.appendChild(transparentWindow);
 }

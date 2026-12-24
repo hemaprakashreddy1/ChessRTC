@@ -1,5 +1,1 @@
 chess.js
-    draw by insufficient material
-    three fold repetition
-    calculate generate moves only once
-    track captured material

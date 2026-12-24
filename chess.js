@@ -15,8 +15,10 @@ let halfMoves;
 let fullMoves;
 
 let gameState;
-const gameStates = ["on", "check mate", "stale mate", "fifty move rule", "threefold repetition", "insufficient material", "resigned"];
+const gameStates = ["on", "check mate", "stale mate", "fifty move rule", "threefold repetition", "insufficient material", "ended by the players"];
 let positionCounts; // how often each position has occurred, for threefold repetition
+let moveHistory; // moves played through processMove: {from, to, promotion, notation, captured}
+let legalMovesCache; // legal moves of one color in the current position
 
 let stepsToEdges;
 let board;
@@ -157,6 +159,15 @@ function makeMove(moves) {
     }
 
     whiteMove = !whiteMove;
+    legalMovesCache = null;
+}
+
+// generateMoves, computed only once for each position
+function legalMoves(color) {
+    if (!legalMovesCache || legalMovesCache.color !== color) {
+        legalMovesCache = {color, moves: generateMoves(color)};
+    }
+    return legalMovesCache.moves;
 }
 
 function processMove(from, to, promotionPiece) {
@@ -173,6 +184,8 @@ function processMove(from, to, promotionPiece) {
     let [isValid, moves] = validateMove(from, to, promotionPiece);
     if (isValid) {
         let fromPieceColor = getPiece(from)[0];
+        let notation = getMoveNotation(moves, fromPieceColor);
+        let [, , , fromPiece, toPiece, capturePiece] = moves[0];
         makeMove(moves);
         let oppositeColor = fromPieceColor === 'b' ? 'w' : 'b';
         let repetitions = recordPosition();
@@ -188,6 +201,12 @@ function processMove(from, to, promotionPiece) {
         } else if (isInsufficientMaterial()) {
             gameState = 5;
         }
+        if (gameState === 1) {
+            notation += "#";
+        } else if (isCheck(oppositeColor === 'w' ? whiteKingPosition : blackKingPosition, oppositeColor)) {
+            notation += "+";
+        }
+        moveHistory.push({from, to, promotion: fromPiece === toPiece ? "" : toPiece, notation, captured: capturePiece});
         return [gameState + 1, moves];
     }
     return [0, moves];
@@ -211,7 +230,7 @@ function validateMove(from, to, promotionPiece) {
         return [false, null];
     }
 
-    let moves = generateMoves(fromPieceColor);
+    let moves = legalMoves(fromPieceColor);
     if (promotionPiece) {
         for (let move of moves[row(from)][column(from)]) {
             if (move[0][1] === to && move[0][4] === promotionPiece) {
@@ -605,7 +624,7 @@ function isCheckMate(color) {
     if (!isCheck(color === 'b' ? blackKingPosition : whiteKingPosition, color)) {
         return false;
     }
-    let moves = generateMoves(color);
+    let moves = legalMoves(color);
     for (let i = 0; i < 8; i++) {
         for (let j = 0; j < 8; j++) {
             if (moves[i][j].length != 0) {
@@ -620,7 +639,7 @@ function isStaleMate(color) {
     if (isCheck(color === 'b' ? blackKingPosition : whiteKingPosition, color)) {
         return false;
     }
-    let moves = generateMoves(color);
+    let moves = legalMoves(color);
     for (let i = 0; i < 8; i++) {
         for (let j = 0; j < 8; j++) {
             if (moves[i][j].length != 0) {
@@ -657,6 +676,51 @@ function isCheckAfterMove(moves, color) {
     return check;
 }
 
+// algebraic notation without the check or mate suffix; call before the move is made
+function getMoveNotation(move, color) {
+    let [from, to, , fromPiece, toPiece, capturePiece] = move[0];
+    let type = fromPiece[1];
+    if (type === 'k' && move.length === 2) {
+        return column(to) > column(from) ? "O-O" : "O-O-O";
+    }
+    let notation = "";
+    if (type === 'p') {
+        if (capturePiece) {
+            notation += getAlgebraicNotation(from)[0];
+        }
+    } else {
+        notation += type.toUpperCase();
+        // name the file or rank when another piece of this kind can reach the same square
+        let others = legalMoves(color).flat(2)
+            .filter(other => other[0][3] === fromPiece && other[0][1] === to && other[0][0] !== from)
+            .map(other => other[0][0]);
+        if (others.length) {
+            let square = getAlgebraicNotation(from);
+            if (others.every(other => column(other) !== column(from))) {
+                notation += square[0];
+            } else if (others.every(other => row(other) !== row(from))) {
+                notation += square[1];
+            } else {
+                notation += square;
+            }
+        }
+    }
+    if (capturePiece) {
+        notation += "x";
+    }
+    notation += getAlgebraicNotation(to);
+    if (fromPiece !== toPiece) {
+        notation += "=" + toPiece[1].toUpperCase();
+    }
+    return notation;
+}
+
+// whether the pieces of this color could ever checkmate, used when the opponent's time runs out
+function canCheckmate(color) {
+    let pieces = board.flat().filter(piece => piece[0] === color && piece[1] !== 'k');
+    return pieces.length > 1 || pieces.some(piece => "pqr".includes(piece[1]));
+}
+
 function positionKey() {
     let [placement, sideToMove, castling, enpassant] = getFen().split(" ");
     // the en passant square only makes a position different if the capture is legal
@@ -668,7 +732,7 @@ function positionKey() {
 
 function canCaptureEnpassant(color) {
     // en passant is the only move whose capture square differs from its target square
-    return generateMoves(color).flat(2).some(
+    return legalMoves(color).flat(2).some(
         move => move[0][3] === color + 'p' && move[0][1] !== move[0][2]);
 }
 
@@ -701,7 +765,8 @@ function isInsufficientMaterial() {
     return knights === 0 && new Set(bishopSquareColors).size === 1;
 }
 
-function resignGame() {
+// ends the game for a reason the board cannot show: resignation, agreed draw or time
+function stopGame() {
     gameState = 6;
 }
 
@@ -826,6 +891,8 @@ function initGame(fen) {
     }
     halfMoves = Number(halfMovesCnt);
     fullMoves = Number(fullMovesCnt);
+    legalMovesCache = null;
+    moveHistory = [];
     positionCounts = new Map();
     recordPosition();
 }

@@ -88,8 +88,25 @@ test("draw by insufficient material", () => {
     assert.strictEqual(newGame("5bk1/8/8/8/8/8/3r4/2B1K3 w - - 0 1").play("e1d2"), 6);
 });
 
-test("no moves after resigning", () => {
+test("no moves after the players end the game", () => {
     const game = newGame();
-    game.run("resignGame()");
+    game.run("stopGame()");
     assert.strictEqual(game.run("processMove(64, 44, '')[0]"), 0);
+});
+
+test("moves are recorded in algebraic notation", () => {
+    const game = newGame();
+    game.play("e2e4", "d7d5", "e4d5", "g8f6", "f1b5", "c7c6", "d5c6", "d8b6", "c6b7", "b8d7", "b7a8q", "e7e6", "g1f3", "f8e7", "a2a3", "e8g8");
+    assert.deepStrictEqual(JSON.parse(game.run("JSON.stringify(moveHistory.map(m => m.notation))")),
+        ["e4", "d5", "exd5", "Nf6", "Bb5+", "c6", "dxc6", "Qb6", "cxb7+", "Nbd7", "bxa8=Q", "e6", "Nf3", "Be7", "a3", "O-O"]);
+});
+
+test("notation tells apart two pieces that reach the same square", () => {
+    const notation = (fen, move) => {
+        const game = newGame(fen);
+        game.play(move);
+        return game.run("moveHistory[0].notation");
+    };
+    assert.strictEqual(notation("4k3/8/8/8/8/8/4K3/R6R w - - 0 1", "a1d1"), "Rad1");
+    assert.strictEqual(notation("4k3/8/8/R7/8/8/4K3/R7 w - - 0 1", "a1a3"), "R1a3");
 });

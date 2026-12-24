@@ -4,26 +4,27 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>chess replay</title>
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="../styles.css">
     <link rel="icon" href="data:,">
 </head>
 <body>
-    <div id="input-handling">
-        <div>
-            <input id="game-input" type="text">
-        </div>
+    <div id="input-handling" class="card row">
+        <input id="game-input" type="text" aria-label="recorded games">
         <button id="start-game">start</button>
     </div>
 
-    <div id="main" style="display: none;">
-        <div id="game">
-            <div id="board"></div>
-        </div>
-        <div id="game-no">
-            
+    <div id="main" hidden>
+        <div id="board"></div>
+        <p id="game-no"></p>
+        <div id="controls">
+            <button data-key="b">previous game</button>
+            <button data-key="ArrowLeft">back</button>
+            <button data-key="ArrowRight">forward</button>
+            <button data-key="n">next game</button>
         </div>
     </div>
-    <script src="replay_ui.js"></script>
+    <script src="../chess.js"></script>
+    <script src="../board_view.js"></script>
     <script src="replay_game.js"></script>
 </body>
 </html>

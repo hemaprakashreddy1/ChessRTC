@@ -8,43 +8,85 @@
     <link rel="icon" href="data:,">
 </head>
 <body>
-    <p id="status">Create an offer, or paste your friend's offer and create an answer.</p>
+    <p id="status" role="status"></p>
+    <p id="offer" role="status"></p>
 
-    <div id="signaling">
-        <p id="sdp"></p>
-        <button id="copy-sdp" hidden>copy</button>
-        <div>
-            <button id="create-offer">create offer</button>
-        </div>
-
-        <div>
-            <div>
-                <input id="answer-input" type="text">
+    <section id="signaling" class="card">
+        <div data-step="start">
+            <p id="time-control-row">
+                <label>Time control
+                    <select id="time-control">
+                        <option value="">no clock</option>
+                        <option value="3+2">3 min + 2 s</option>
+                        <option value="5+0">5 min</option>
+                        <option value="10+0" selected>10 min</option>
+                        <option value="15+10">15 min + 10 s</option>
+                    </select>
+                </label>
+            </p>
+            <button id="create-invite">create invite link</button>
+            <p>Or join your friend:</p>
+            <div class="row">
+                <input id="invite-input" type="text" placeholder="paste the invite link" aria-label="invite link">
+                <button id="join">join</button>
             </div>
-            <button id="create-answer">create answer</button>
         </div>
 
-        <div>
-            <div>
-                <input id="set-answer-input" type="text">
+        <div data-step="host" hidden>
+            <p>1. Send this link to your friend.</p>
+            <div class="row">
+                <input id="invite-link" type="text" readonly aria-label="your invite link">
+                <button data-copy="#invite-link">copy</button>
             </div>
-            <button id="set-answer">set answer</button>
+            <p>2. Paste the reply code they send back.</p>
+            <div class="row">
+                <input id="reply-input" type="text" aria-label="reply code">
+                <button id="connect">connect</button>
+            </div>
+            <button data-back>back</button>
         </div>
-    </div>
 
-    <div id="main" style="display: none;">
-        <div id="controls">
-            <button id="resign">resign</button>
-            <button id="new-game" hidden>new game</button>
+        <div data-step="guest" hidden>
+            <p>Send this reply code back to your friend, and keep this page open.</p>
+            <div class="row">
+                <input id="reply-code" type="text" readonly aria-label="your reply code">
+                <button data-copy="#reply-code">copy</button>
+            </div>
+            <button data-back>back</button>
         </div>
-        <div id="game">
+        <p id="signaling-message" role="status"></p>
+    </section>
+
+    <main id="main" hidden>
+        <div>
+            <div id="opponent" class="player">
+                <span class="player-name"></span>
+                <span class="captured"></span>
+                <span class="clock"></span>
+            </div>
             <div id="board"></div>
+            <div id="you" class="player">
+                <span class="player-name"></span>
+                <span class="captured"></span>
+                <span class="clock"></span>
+            </div>
         </div>
-        <div id="black-hole"></div>
-    </div>
+        <aside>
+            <div id="controls">
+                <button id="resign">resign</button>
+                <button id="draw">offer draw</button>
+                <button id="new-game">new game</button>
+                <button id="leave">leave game</button>
+            </div>
+            <ol id="moves" aria-label="moves"></ol>
+        </aside>
+    </main>
 
-    <script src="rtc_handling.js"></script>
     <script src="chess.js"></script>
+    <script src="board_view.js"></script>
+    <script src="rtc_handling.js"></script>
     <script src="chess_ui.js"></script>
+    <script src="game.js"></script>
+    <script src="signaling.js"></script>
 </body>
 </html>
