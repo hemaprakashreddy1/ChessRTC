@@ -112,11 +112,14 @@ function makeMove(moves) {
 
     if (from === 0 || to === 0) {
         blackCastle[0] = false;
-    } else if(from === 7 || to === 7) {
+    }
+    if (from === 7 || to === 7) {
         blackCastle[1] = false;
-    } else if (from === 70 || to == 70) {
+    }
+    if (from === 70 || to === 70) {
         whiteCastle[0] = false;
-    } else if (from === 77 || to == 77) {
+    }
+    if (from === 77 || to === 77) {
         whiteCastle[1] = false;
     }
 
@@ -140,9 +143,11 @@ function makeMove(moves) {
         }
     }
 
-    let capturePiece = moves[0][4];
+    let capturePiece = moves[0][5];
     if (fromPiece[1] === 'p' || capturePiece) {
         halfMoves = 0;
+    } else {
+        halfMoves++;
     }
     if (!whiteMove) {
         fullMoves++;
@@ -161,8 +166,8 @@ function processMove(from, to, promotionPiece) {
     */
     let [isValid, moves] = validateMove(from, to, promotionPiece);
     if (isValid) {
-        makeMove(moves);
         let fromPieceColor = getPiece(from)[0];
+        makeMove(moves);
         let oppositeColor = fromPieceColor === 'b' ? 'w' : 'b';
         if (isCheckMate(oppositeColor)) {
             gameState = 1;
@@ -714,7 +719,8 @@ function getFen() {
     }
 
     if (enpassantTarget) {
-        let to = enpassantTarget[0][1];
+        // FEN names the square the pawn skipped over
+        let to = (enpassantTarget[0][0] + enpassantTarget[0][1]) / 2;
         fen += " " + getAlgebraicNotation(to);
     } else {
         fen += " -";
@@ -751,9 +757,9 @@ function initGame(fen) {
     if (enpassantTargetNotation !== '-') {
         let to = (7 - (Number(enpassantTargetNotation[1]) - 1)) * 10 + (enpassantTargetNotation.charCodeAt(0) - "a".charCodeAt(0));
         if (whiteMove) {
-            enpassantTarget = [[to + S + S, to, to, "wp"]];
+            enpassantTarget = [[to + N, to + S, to + S, "bp"]];
         } else {
-            enpassantTarget = [[to + N + N, to, to, "bp"]];
+            enpassantTarget = [[to + S, to + N, to + N, "wp"]];
         }
     } else {
         enpassantTarget = null;

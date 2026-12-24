@@ -63,7 +63,7 @@ function handleRemoteMove(from, to, toPiece) {
     if (res >= 1) {
         myTurn = !myTurn;
         for (let move of moves) {
-            let [fromPosition, toPosition, capturePosition, toPiece] = move;
+            let [fromPosition, toPosition, capturePosition, , toPiece] = move;
             let moveElems = [getSquareByPosition(fromPosition), getSquareByPosition(toPosition), getSquareByPosition(capturePosition), generatePiece(toPiece)];
             applyMove(moveElems);
         }

@@ -40,7 +40,7 @@ function handleMove(moves, pos) {
     for (let move of moves) {
         let [fromPosition, toPosition, capturePosition, toPiece] = move;
         let moveElems = [getSquareByPosition(fromPosition), getSquareByPosition(toPosition), getSquareByPosition(capturePosition), generatePiece(toPiece)];
-        currentPiecesBeforeMove.push([moveElems[0].firstChild.dataset.piece, moveElems?.[2]?.firstChild?.dataset?.value]);
+        currentPiecesBeforeMove.push([moveElems[0].firstChild.dataset.piece, moveElems?.[2]?.firstChild?.dataset?.piece]);
         applyMove(moveElems);
     }
     piecesBeforeMove[pos] = currentPiecesBeforeMove;

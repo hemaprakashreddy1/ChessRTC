@@ -62,6 +62,6 @@ if (args.length === 2) {
     searchDepth = Number(args[0]);
     fen = args[1];
 }
-// initGame(fen);
+initGame(fen);
 let movesCount = search(whiteMove ? 'w' : 'b', searchDepth);
 console.log("moves count : ", movesCount);
