@@ -8,8 +8,11 @@
     <link rel="icon" href="data:,">
 </head>
 <body>
+    <p id="status">Create an offer, or paste your friend's offer and create an answer.</p>
+
     <div id="signaling">
         <p id="sdp"></p>
+        <button id="copy-sdp" hidden>copy</button>
         <div>
             <button id="create-offer">create offer</button>
         </div>
@@ -30,6 +33,10 @@
     </div>
 
     <div id="main" style="display: none;">
+        <div id="controls">
+            <button id="resign">resign</button>
+            <button id="new-game" hidden>new game</button>
+        </div>
         <div id="game">
             <div id="board"></div>
         </div>

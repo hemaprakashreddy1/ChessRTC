@@ -22,6 +22,8 @@ done
 
 wait
 
+failed=0
 for ((i = 1; i <= t; i++)); do
-    diff test_case/expected_output$i.txt test_case/output$i.txt
+    diff test_case/expected_output$i.txt test_case/output$i.txt || failed=1
 done
+exit $failed

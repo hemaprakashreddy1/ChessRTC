@@ -4,6 +4,9 @@ let selectedPromotionMove;
 let selectedPromotionPiece;
 
 function setColorTurn(color, turn) {
+    moves.length = 0;
+    selectedPromotionMove = null;
+    selectedPromotionPiece = null;
     initializeBoard(color);
     positionColor = color;
     myTurn = turn;
@@ -50,25 +53,14 @@ function createAllSquares(color) {
                     } else if (isCurrentMovePiece(i * 10 + j)) {
                         moves[0] = square;
                     } else {
-                        let moveOnePosition = Number(moves[0].dataset.position);
-                        if (getPiece(moveOnePosition) === positionColor + 'p') {
-                            if (positionColor === 'w') {
-                                if (row(moveOnePosition) === 1 && i === 0) {
-                                    selectedPromotionMove = [moveOnePosition, i * 10 + j];
-                                    board.appendChild(createPawnPromotionWindow(positionColor));
-                                } else {
-                                    handleLocalMove(moveOnePosition, i * 10 + j, "");
-                                }
-                            } else {
-                                if (row(moveOnePosition) === 6 && i === 7) {
-                                    selectedPromotionMove = [moveOnePosition, i * 10 + j];
-                                    board.appendChild(createPawnPromotionWindow(positionColor));
-                                } else {
-                                    handleLocalMove(moveOnePosition, i * 10 + j, "");
-                                }
-                            }
+                        let from = Number(moves[0].dataset.position);
+                        let to = i * 10 + j;
+                        // ask which piece only when the pawn can legally promote on this square
+                        if (getPiece(from) === positionColor + 'p' && validateMove(from, to, positionColor + 'q')[0]) {
+                            selectedPromotionMove = [from, to];
+                            board.appendChild(createPawnPromotionWindow(positionColor));
                         } else {
-                            handleLocalMove(Number(moves[0].dataset.position), i * 10 + j, "");
+                            handleLocalMove(from, to, "");
                         }
                         moves.length = 0;
                     }
@@ -80,7 +72,7 @@ function createAllSquares(color) {
     if (color === 'b') {
         squares.reverse();
     }
-    board.append(...squares);
+    board.replaceChildren(...squares);
 }
 
 function applyMove(moves) {
@@ -94,28 +86,6 @@ function applyMove(moves) {
     moves[1].appendChild(moves[3]);
     moves[0].appendChild(fromOverlaySquare);
     moves[1].appendChild(toOverlaySquare);
-}
-
-function addGameStatusMessage(fromLocal, message) {
-    let color, oppositeColor;
-    if (positionColor === 'w') {
-        color = "white";
-        oppositeColor = "black";
-    } else {
-        color = "black";
-        oppositeColor = "white";
-    }
-    if (message === "checkmate") {
-        if (fromLocal) {
-            message = color + " won by checkmate";
-        } else {
-            message = oppositeColor + " won by checkmate";
-        }
-    }
-    const game = document.querySelector("#game");
-    const h3 = document.createElement("h3");
-    h3.innerText = message;
-    game.appendChild(h3);
 }
 
 function getSquareByPosition(position) {

@@ -4,6 +4,8 @@ const oppDirectionOffSets = [S, W, E, N, SW, SE, NW, NE];
 const rookDirections = [N, E, W, S];
 const bishopDirections = [NE, NW, SE, SW];
 
+const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+
 let whiteMove;
 let whiteCastle; // [queen castle, king castle]
 let blackCastle;
@@ -13,7 +15,8 @@ let halfMoves;
 let fullMoves;
 
 let gameState;
-const gameStates = ["on", "check mate", "stale mate"];
+const gameStates = ["on", "check mate", "stale mate", "fifty move rule", "threefold repetition", "insufficient material", "resigned"];
+let positionCounts; // how often each position has occurred, for threefold repetition
 
 let stepsToEdges;
 let board;
@@ -163,20 +166,29 @@ function processMove(from, to, promotionPiece) {
     1 move success
     2 move success and checkmate
     3 move success and stalemate
+    4 move success and draw by fifty move rule
+    5 move success and draw by threefold repetition
+    6 move success and draw by insufficient material
     */
     let [isValid, moves] = validateMove(from, to, promotionPiece);
     if (isValid) {
         let fromPieceColor = getPiece(from)[0];
         makeMove(moves);
         let oppositeColor = fromPieceColor === 'b' ? 'w' : 'b';
+        let repetitions = recordPosition();
+        // checkmate comes first: it wins even on the move that reaches a draw limit
         if (isCheckMate(oppositeColor)) {
             gameState = 1;
-            return [2, moves];
         } else if (isStaleMate(oppositeColor)) {
             gameState = 2;
-            return [3, moves];
+        } else if (halfMoves >= 100) {
+            gameState = 3;
+        } else if (repetitions >= 3) {
+            gameState = 4;
+        } else if (isInsufficientMaterial()) {
+            gameState = 5;
         }
-        return [1, moves];
+        return [gameState + 1, moves];
     }
     return [0, moves];
 }
@@ -645,6 +657,54 @@ function isCheckAfterMove(moves, color) {
     return check;
 }
 
+function positionKey() {
+    let [placement, sideToMove, castling, enpassant] = getFen().split(" ");
+    // the en passant square only makes a position different if the capture is legal
+    if (enpassant !== "-" && !canCaptureEnpassant(sideToMove)) {
+        enpassant = "-";
+    }
+    return [placement, sideToMove, castling, enpassant].join(" ");
+}
+
+function canCaptureEnpassant(color) {
+    // en passant is the only move whose capture square differs from its target square
+    return generateMoves(color).flat(2).some(
+        move => move[0][3] === color + 'p' && move[0][1] !== move[0][2]);
+}
+
+function recordPosition() {
+    let key = positionKey();
+    let count = (positionCounts.get(key) || 0) + 1;
+    positionCounts.set(key, count);
+    return count;
+}
+
+function isInsufficientMaterial() {
+    let knights = 0;
+    let bishopSquareColors = [];
+    for (let i = 0; i < 8; i++) {
+        for (let j = 0; j < 8; j++) {
+            let type = board[i][j][1];
+            if (type === 'p' || type === 'r' || type === 'q') {
+                return false;
+            } else if (type === 'n') {
+                knights++;
+            } else if (type === 'b') {
+                bishopSquareColors.push((i + j) % 2);
+            }
+        }
+    }
+    // a lone minor piece, or only bishops that all stand on one square color
+    if (knights + bishopSquareColors.length <= 1) {
+        return true;
+    }
+    return knights === 0 && new Set(bishopSquareColors).size === 1;
+}
+
+function resignGame() {
+    gameState = 6;
+}
+
 function isCurrentMovePiece(position) {
     let piece = getPiece(position);
     if (piece === "") {
@@ -743,7 +803,7 @@ function initGame(fen) {
     }
     whiteCastle = [false,false];
     blackCastle = [false, false];
-    for (c of castling) {
+    for (let c of castling) {
         if (c === 'K') {
             whiteCastle[1] = true;
         } else if(c === 'Q') {
@@ -766,6 +826,8 @@ function initGame(fen) {
     }
     halfMoves = Number(halfMovesCnt);
     fullMoves = Number(fullMovesCnt);
+    positionCounts = new Map();
+    recordPosition();
 }
 
-initGame("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+initGame(START_FEN);

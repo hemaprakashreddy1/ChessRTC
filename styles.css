@@ -1,6 +1,16 @@
+#sdp {
+    overflow-wrap: anywhere;
+}
+
+#controls {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
 #board {
-    width: 700px;
-    height: 700px;
+    width: min(700px, 95vmin);
+    height: min(700px, 95vmin);
     display: grid;
     grid-template-columns: repeat(8, 1fr);
     grid-template-rows: repeat(8, 1fr);
